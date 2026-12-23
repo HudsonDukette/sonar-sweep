@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#020a16">
+<title>Sonar Sweep</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#020a16;color:#e6f7fb;
+    font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  .hidden{display:none!important}
+
+  /* top buttons */
+  #topbar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;display:flex;gap:8px;z-index:60}
+  .iconBtn{width:42px;height:42px;border-radius:50%;border:1px solid rgba(79,227,255,.5);
+    background:rgba(3,20,36,.72);color:#bff4ff;font:700 15px/1 "Trebuchet MS","Segoe UI",sans-serif;
+    cursor:pointer;display:grid;place-items:center;letter-spacing:.02em;padding:0}
+  .iconBtn:hover{border-color:#7fe9ff;background:rgba(8,40,66,.85)}
+  .iconBtn.muted{color:#5f93a6;border-color:rgba(79,227,255,.25);text-decoration:line-through}
+  .iconBtn:focus-visible,.btn:focus-visible,.tile:focus-visible,.steerBtn:focus-visible{outline:2px solid #9af2ff;outline-offset:2px}
+
+  /* HUD */
+  #hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 108px 0 14px;
+    display:flex;align-items:flex-start;gap:8px 20px;flex-wrap:wrap;pointer-events:none;z-index:25;
+    text-shadow:0 1px 8px rgba(0,10,20,.95)}
+  .hBlock{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .hTitle{font:800 14px/1.2 "Trebuchet MS","Segoe UI",sans-serif;letter-spacing:.1em;color:#c9f7ff;white-space:nowrap}
+  .hLine{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#8fc6d8;letter-spacing:.04em;white-space:nowrap}
+  .hLine .sep{color:#3d7f97}
+  .hull{letter-spacing:.12em;color:#9af2ff}
+  .hLabel{font-size:11px;letter-spacing:.24em;color:#8fd6ea}
+  .lightBar{width:140px;height:8px;border-radius:6px;border:1px solid rgba(79,227,255,.45);background:rgba(2,14,26,.7);overflow:hidden}
+  #lightFill{height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#1479a3,#7fe9ff);box-shadow:0 0 12px rgba(79,227,255,.7);transition:width .08s linear}
+  #lightFill.low{background:linear-gradient(90deg,#0d4a66,#bff4ff);animation:flick .35s infinite alternate}
+  @keyframes flick{from{opacity:1}to{opacity:.45}}
+  .hStars{font-size:14px;letter-spacing:.14em}
+  .star{color:#2c6a82}
+  .star.on{color:#9af2ff;text-shadow:0 0 10px rgba(79,227,255,.85)}
+  .hHint{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+    width:max-content;max-width:min(86vw,560px);text-align:center;font-size:13px;line-height:1.45;color:#a9dcec;
+    background:rgba(2,14,26,.62);border:1px solid rgba(79,227,255,.18);border-radius:12px;padding:7px 14px;
+    transition:opacity .4s;opacity:1}
+  .hHint.fade{opacity:0}
+
+  /* overlays */
+  .screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;
+    overflow-y:auto;background:radial-gradient(ellipse at 50% 45%,rgba(4,26,46,.72),rgba(1,7,16,.94));
+    -webkit-overflow-scrolling:touch;touch-action:pan-y}
+  .screen.title{background:linear-gradient(180deg,rgba(1,8,18,.84) 0%,rgba(2,12,24,.3) 36%,rgba(1,8,18,.32) 62%,rgba(1,8,18,.92) 100%);align-items:stretch}
+  .titleWrap{width:100%;max-width:880px;margin:auto;display:flex;flex-direction:column;justify-content:space-between;
+    min-height:100%;text-align:center;gap:18px;
+    padding:calc(30px + env(safe-area-inset-top,0px)) 0 calc(18px + env(safe-area-inset-bottom,0px))}
+  .kicker{font-size:12px;letter-spacing:.34em;color:#8fd6ea;margin-bottom:10px}
+  .logo{font:900 clamp(40px,11vw,104px)/.95 "Arial Black","Trebuchet MS",system-ui,sans-serif;letter-spacing:.06em;margin:0;
+    color:#e9faff;text-shadow:0 0 26px rgba(79,227,255,.55),0 0 70px rgba(79,227,255,.25)}
+  .tagline{font-size:clamp(14px,2.4vw,19px);color:#a9dcec;margin:14px 0 0;letter-spacing:.04em}
+  .titleBtns{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .btn{min-height:46px;padding:0 28px;border-radius:999px;border:1px solid rgba(79,227,255,.55);
+    background:rgba(5,28,48,.72);color:#d7f6ff;font:700 13.5px/1.2 "Trebuchet MS","Segoe UI",sans-serif;
+    letter-spacing:.16em;cursor:pointer}
+  .btn:hover{border-color:#8fefff;background:rgba(9,46,74,.86)}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(180deg,#1a89ad,#0c5a7c);border-color:#8fefff;color:#f2fdff;
+    box-shadow:0 0 26px rgba(79,227,255,.35)}
+  .btn.primary:hover{background:linear-gradient(180deg,#22a0c8,#0f6c94)}
+  .btn.wide{min-width:min(360px,84vw)}
+  .help{font-size:12.5px;color:#7fb6c9;max-width:540px;margin:8px 0 0;line-height:1.55}
+  .meta{font-size:12.5px;letter-spacing:.12em;color:#8fd6ea}
+
+  /* level select */
+  .selectWrap{width:100%;max-width:1080px;margin:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 0 24px}
+  .selectHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .selectHead h2{margin:0;font:900 clamp(22px,4vw,34px)/1 "Arial Black",sans-serif;letter-spacing:.1em;color:#effcff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  .tile{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-height:96px;padding:11px 13px;border-radius:13px;
+    border:1px solid rgba(79,227,255,.35);background:linear-gradient(180deg,rgba(8,36,60,.82),rgba(3,16,30,.86));
+    color:#d7f6ff;text-align:left;cursor:pointer}
+  .tile:hover{border-color:#8fefff;box-shadow:0 0 0 1px rgba(79,227,255,.25),0 0 22px rgba(79,227,255,.18)}
+  .tile.locked{opacity:.42;cursor:not-allowed;background:rgba(3,14,26,.6)}
+  .tile.locked:hover{border-color:rgba(79,227,255,.35);box-shadow:none}
+  .tileTop{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .tileNo{font:900 18px/1 "Arial Black",sans-serif;letter-spacing:.05em;color:#9af2ff}
+  .tileName{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:#e2f8ff}
+  .tileSub{font-size:11px;color:#7fb6c9;letter-spacing:.04em}
+  .tileStars{font-size:13px;letter-spacing:.08em}
+  .lockTag{font-size:10px;letter-spacing:.2em;color:#5f93a6}
+  .tile.endless{grid-column:1/-1;min-height:64px;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+
+  /* result panel */
+  .panel{width:min(520px,100%);margin:auto;padding:26px 22px 22px;border-radius:18px;
+    border:1px solid rgba(79,227,255,.4);background:linear-gradient(180deg,rgba(6,28,48,.96),rgba(2,12,24,.97));
+    box-shadow:0 0 60px rgba(20,120,160,.25);text-align:center}
+  .panelTitle{margin:6px 0 10px;font:900 clamp(26px,5vw,38px)/1.05 "Arial Black",sans-serif;letter-spacing:.08em;
+    color:#effcff;text-shadow:0 0 24px rgba(79,227,255,.45)}
+  .bigStars{font-size:40px;letter-spacing:.14em;margin:2px 0 12px}
+  .bigStars .star{color:#234f63}
+  .bigStars .star.on{color:#9af2ff;text-shadow:0 0 18px rgba(79,227,255,.9)}
+  .criteria{list-style:none;padding:0;margin:0 0 12px;text-align:left;display:flex;flex-direction:column;gap:6px;
+    font-size:14px;color:#8fb9c9}
+  .criteria li{display:flex;gap:10px;align-items:baseline;padding:8px 11px;border-radius:10px;
+    background:rgba(4,20,36,.6);border:1px solid rgba(79,227,255,.14)}
+  .criteria li .st{color:#2c6a82;width:16px;flex:none}
+  .criteria li em{margin-left:auto;font-style:normal;color:#7fb6c9;font-size:12.5px;white-space:nowrap}
+  .criteria li.ok{color:#e6f7fb;border-color:rgba(79,227,255,.4)}
+  .criteria li.ok .st{color:#9af2ff;text-shadow:0 0 10px rgba(79,227,255,.8)}
+  .panel .reason{font-size:14px;color:#a9dcec;margin:0 0 12px;line-height:1.5}
+  .panel .score{font:900 clamp(34px,8vw,52px)/1 "Arial Black",sans-serif;letter-spacing:.04em;color:#e9faff;margin:4px 0 6px;
+    text-shadow:0 0 24px rgba(79,227,255,.5)}
+  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .note{color:#9af2ff;font-size:13px;margin:8px 0 0;line-height:1.45}
+
+  /* touch steer pads */
+  #steer{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;z-index:35;pointer-events:none;
+    padding:0 calc(16px + env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-right,0px))}
+  .steerBtn{pointer-events:auto;width:clamp(66px,19vw,104px);height:clamp(66px,19vw,104px);border-radius:50%;
+    border:1.5px solid rgba(120,235,255,.5);background:radial-gradient(circle at 50% 40%,rgba(16,70,104,.55),rgba(3,18,32,.62));
+    color:#c9f7ff;font-size:clamp(22px,6vw,32px);line-height:1;display:grid;place-items:center;padding:0;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    box-shadow:inset 0 0 22px rgba(40,160,200,.2)}
+  .steerBtn:active{background:radial-gradient(circle at 50% 40%,rgba(40,150,200,.6),rgba(6,32,54,.72));border-color:#bff6ff}
+
+  @media (max-width:560px){
+    #hud{padding:calc(8px + env(safe-area-inset-top,0px)) 100px 0 10px;gap:6px 14px}
+    .hTitle{font-size:12.5px}
+    .hLine{font-size:11.5px;gap:6px}
+    .lightBar{width:104px;height:7px}
+    .iconBtn{width:38px;height:38px;font-size:13px}
+    #topbar{top:calc(6px + env(safe-area-inset-top,0px));right:8px;gap:6px}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+    .hHint{bottom:calc(118px + env(safe-area-inset-bottom,0px));font-size:12px}
+    .panel{padding:22px 16px 18px}
+    .btn{padding:0 20px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Sonar Sweep play field"></canvas>
+
+<div id="topbar">
+  <button id="muteBtn" class="iconBtn" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">♪</button>
+  <button id="pauseBtn" class="iconBtn hidden" type="button" aria-label="Pause" title="Pause">II</button>
+</div>
+
+<div id="hud" class="hidden" aria-live="off">
+  <div class="hBlock">
+    <div id="hLevel" class="hTitle">01 · FIRST PING</div>
+    <div class="hLine"><span id="hTime">0:00.0 / par 0:20.0</span><span class="sep">·</span><span id="hBest">BEST —</span></div>
+  </div>
+  <div class="hBlock">
+    <div class="hLabel">LIGHT</div>
+    <div class="lightBar"><div id="lightFill"></div></div>
+  </div>
+  <div class="hBlock">
+    <div class="hLine"><span id="hBat">CELLS 0/3</span><span class="sep">·</span><span id="hHull" class="hull">◆◆◆</span></div>
+    <div id="hStars" class="hStars"><span class="star">☆</span><span class="star">☆</span><span class="star">☆</span></div>
+  </div>
+  <div id="hHint" class="hHint"></div>
+</div>
+
+<div id="steer" class="hidden" aria-hidden="true">
+  <button id="steerL" class="steerBtn" type="button" aria-label="Steer left">◀</button>
+  <button id="steerR" class="steerBtn" type="button" aria-label="Steer right">▶</button>
+</div>
+
+<div id="screen" class="screen" style="display:none"></div>
+
+<script src="game.js"></script>
+</body>
+</html>
