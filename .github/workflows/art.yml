@@ -1,0 +1,63 @@
+name: Add store art and zip
+
+on:
+  push:
+    paths:
+      - '.github/workflows/art.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  art:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download store art and bundle
+        run: |
+          set -euo pipefail
+          mkdir -p screenshots /tmp/dl
+          curl -fsSL -m 120 -o cover.png "https://www.codebuff.com/api/v1/generate-image/05bc4a65-8f02-4cd8-96c3-3e444e5e0ee5.jpg"
+          curl -fsSL -m 120 -o screenshots/01-first-ping.png "https://www.codebuff.com/api/v1/generate-image/6ec74bb0-247a-40c9-ae72-d2142e19d1fb.jpg"
+          curl -fsSL -m 120 -o screenshots/02-needle-gate.png "https://www.codebuff.com/api/v1/generate-image/85245f34-9ebf-42c7-9111-843897e972e1.jpg"
+          curl -fsSL -m 120 -o screenshots/03-sweep-the-dark.png "https://www.codebuff.com/api/v1/generate-image/9e23e5f4-f7da-4f04-aa76-543b4dbc19bd.jpg"
+          curl -fsSL -m 120 -o screenshots/04-black-water.png "https://www.codebuff.com/api/v1/generate-image/002ad685-e77d-49f7-ab5e-b328b630ed54.jpg"
+          curl -fsSL -m 120 -o screenshots/05-hatch.png "https://www.codebuff.com/api/v1/generate-image/6ad99c56-b8d7-4fd4-ac47-3ded526e199f.jpg"
+          curl -fsSL -m 120 -o /tmp/dl/bundle.png "https://www.codebuff.com/api/v1/generate-image/15b10fa9-30e8-457a-84e9-9c750dde34ac.jpg"
+      - name: Verify, unpack and commit
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, struct, zipfile
+          b = open('/tmp/dl/bundle.png', 'rb').read()
+          i = 8
+          zipbytes = None
+          while i < len(b):
+              ln = struct.unpack('>I', b[i:i+4])[0]
+              typ = b[i+4:i+8]
+              body = b[i+8:i+8+ln]
+              if typ == b'tEXt' and body.startswith(b'sonar-sweep-zip\x00'):
+                  zipbytes = base64.b64decode(body.split(b'\x00', 1)[1])
+              i += 12 + ln
+          assert zipbytes is not None
+          open('sonar-sweep.zip', 'wb').write(zipbytes)
+          with zipfile.ZipFile('sonar-sweep.zip') as z:
+              assert z.namelist() == ['index.html', 'game.js'], z.namelist()
+              z.extractall('.')
+          print('zip ok')
+          PY
+          cat > /tmp/sums.txt <<'EOF'
+          a00f53e14a394d7a290d1968b2ce64ce507b47da48c66a2a11925bc0f65e6ea7  cover.png
+          e0b238b852e2e5b64853e4e88f459c4288bb2a7afa5337ad71a106999241a259  screenshots/01-first-ping.png
+          a84a2737acb3b45b826e38cdb2e1df4e85420172c74d5cf2786b6a6d7f00cfdc  screenshots/02-needle-gate.png
+          1a5a10f58d1d703046c1fac7b9cafd41aff9d40ed4cfbbc530505ee44b82cd56  screenshots/03-sweep-the-dark.png
+          0d532f1b4c3d89956561fb9beb19843437b1c00814fae9e7af2bf4a92dc20fcf  screenshots/04-black-water.png
+          75a05087ff8bb3eacae083d5359a6119a6a0b539cf28778684e69da8dbee1525  screenshots/05-hatch.png
+          b34e24affb0f9e59b6ee066abdb7ef1021850d6494885bff39a98fc5323d9732  sonar-sweep.zip
+          EOF
+          sha256sum -c /tmp/sums.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cover.png screenshots sonar-sweep.zip index.html game.js
+          git commit -m "Add cover, screenshots, game zip and game files"
+          git push
