@@ -17,7 +17,7 @@ function fmt(t) {
 
 // ---------------------------------------------------------------- save
 const SAVE_KEY = 'sonar-sweep-save-v1';
-const LEVEL_COUNT = 26;
+const LEVEL_COUNT = 27;
 const W = 1000;            // corridor width in world units
 const SUB_R = 14;          // sub collision radius
 const LIT_TIME = 3.0;      // seconds an object stays outlined after a ping
@@ -95,7 +95,7 @@ const Sfx = {
   unlock() { if (!this.ctx) return; [392, 523.25].forEach((f, i) => this.tone('sine', f, f, i * 0.09, 0.3, 0.12)); }
 };
 
-// ---------------------------------------------------------------- levels (26 short dives)
+// ---------------------------------------------------------------- levels (27 short dives)
 // rocks: [x,y,r]  gates: [y, cx, gap]  mines: [x,y]  sweep: [y, amp, period, phase]  lamps: [x,y,amp,period,radius]
 // bats: [x,y]  cells: [x,y, seconds before it fades once found]
 const LEVELS = [
@@ -183,7 +183,13 @@ const LEVELS = [
     lamps: [[500, 900, 300, 3.2, 150], [500, 1500, 300, 3.0, 145], [500, 2100, 300, 2.8, 150], [500, 2700, 300, 2.6, 145], [500, 3300, 300, 2.6, 150], [500, 3900, 300, 2.8, 150]],
     gates: [[900, 480, 140], [1500, 530, 125], [2100, 460, 125], [2700, 540, 125], [3300, 460, 125], [3900, 530, 130]],
     sweep: [[1200, 150, 2.8, 0.2], [1800, 150, 2.6, 1.1], [2400, 150, 2.5, 2.0], [3000, 150, 2.4, 0.7], [3600, 150, 2.3, 1.6], [4200, 150, 2.4, 2.4]],
-    bats: [[480, 760], [530, 1320], [460, 1900], [540, 2500], [460, 3080], [530, 3700], [500, 4250]] }
+    bats: [[480, 760], [530, 1320], [460, 1900], [540, 2500], [460, 3080], [530, 3700], [500, 4250]] },
+  { name: 'Dead Reckoning', len: 4800, par: 40, drain: 3.0, speed: 175, hint: 'The last dive. Every light you have left.',
+    lamps: [[500, 900, 300, 3.0, 150], [500, 1500, 300, 2.8, 145], [500, 2200, 300, 2.6, 150], [500, 2900, 300, 2.6, 145], [500, 3600, 300, 2.8, 150], [500, 4250, 300, 2.8, 150]],
+    gates: [[900, 480, 140], [1550, 530, 125], [2200, 460, 125], [2850, 540, 125], [3500, 460, 125], [4150, 530, 130]],
+    sweep: [[1250, 150, 2.7, 0.2], [1900, 150, 2.5, 1.1], [2550, 150, 2.4, 2.0], [3200, 150, 2.3, 0.7], [3850, 150, 2.2, 1.6], [4500, 150, 2.3, 2.4]],
+    cells: [[450, 760, 4], [560, 1340, 4], [450, 1980, 4], [560, 2620, 4], [450, 3280, 4], [560, 3920, 4]],
+    bats: [[530, 760], [460, 1340], [540, 1980], [460, 2620], [540, 3280], [460, 3920], [500, 4500]] }
 ];
 
 function rockShape(seed) {
@@ -528,7 +534,7 @@ function titleMarkup() {
     '<p class="tagline">Black water. One ping. Find the hatch.</p></div>' +
     '<div class="titleBtns">' +
     '<button class="btn primary wide" type="button" data-action="select">PLAY</button>' +
-    '<button class="btn wide" type="button" data-action="endless"' + (end ? '' : ' disabled') + '>' + (end ? 'ENDLESS' : 'ENDLESS · CLEAR DIVE 26 TO UNLOCK') + '</button>' +
+    '<button class="btn wide" type="button" data-action="endless"' + (end ? '' : ' disabled') + '>' + (end ? 'ENDLESS' : 'ENDLESS · CLEAR DIVE ' + LEVEL_COUNT + ' TO UNLOCK') + '</button>' +
     '<div class="meta">★ ' + totalStars + ' / ' + (LEVEL_COUNT * 3) + (save.bestEndless ? ' · ENDLESS BEST ' + save.bestEndless : '') + '</div>' +
     '<p class="help">Tap or hold the water to ping. Drag to steer, or use ← → / A D. On touch screens use the steer pads. Grab cells to refill your light. Reach the hatch.</p>' +
     '</div></div>';
@@ -559,7 +565,7 @@ function showSelect() {
   const endOpen = endlessUnlocked();
   const endTile = '<button class="tile endless' + (endOpen ? '' : ' locked') + '" type="button" data-action="endless"' + (endOpen ? '' : ' disabled') + '>' +
     '<span><span class="tileNo">∞ ENDLESS DESCENT</span></span>' +
-    '<span class="tileSub">' + (endOpen ? 'best ' + save.bestEndless + ' · score climbs as you dive' : 'clear dive 26 to open') + '</span></button>';
+    '<span class="tileSub">' + (endOpen ? 'best ' + save.bestEndless + ' · score climbs as you dive' : 'clear dive ' + LEVEL_COUNT + ' to open') + '</span></button>';
   showScreen('<div class="selectWrap">' +
     '<div class="selectHead"><button class="btn" type="button" data-action="title">← BACK</button>' +
     '<h2>SELECT DIVE</h2><div class="meta">★ ' + totalStars + ' / ' + (LEVEL_COUNT * 3) + '</div></div>' +
@@ -1254,7 +1260,7 @@ function drawCover(canvas) {
   c.font = '700 11px "Trebuchet MS","Segoe UI",sans-serif';
   if ('letterSpacing' in c) c.letterSpacing = '4px';
   c.fillStyle = 'rgba(143,214,234,.85)';
-  c.fillText('26 DIVES  ·  ENDLESS MODE', 315, 478);
+  c.fillText(LEVEL_COUNT + ' DIVES  ·  ENDLESS MODE', 315, 478);
   c.restore();
   // frame
   c.strokeStyle = 'rgba(79,227,255,.35)'; c.lineWidth = 2;
@@ -1299,7 +1305,7 @@ function plainObj(o) {
   };
 }
 window.SonarSweep = {
-  version: '1.0.0',
+  version: '1.1.0',
   state() {
     const sc = run || attract;
     const isRun = !!run;

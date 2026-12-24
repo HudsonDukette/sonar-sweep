@@ -1,6 +1,6 @@
 # Sonar Sweep
 
-A dark deep-sea arcade game for the browser. Black water, one small sub, and a sonar ping that briefly outlines rocks, mines, drifting lanterns, battery cells and the exit hatch. 26 short dives plus an Endless Descent mode. All art is drawn in code on a canvas and all sound is generated in code with WebAudio.
+A dark deep-sea arcade game for the browser. Black water, one small sub, and a sonar ping that briefly outlines rocks, mines, drifting lanterns, battery cells and the exit hatch. 27 short dives plus an Endless Descent mode. Version 1.1. All art is drawn in code on a canvas and all sound is generated in code with WebAudio.
 
 ## Run
 
