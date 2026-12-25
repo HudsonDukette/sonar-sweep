@@ -810,7 +810,22 @@ window.addEventListener('keydown', (e) => {
   else if (c === 'Space') { e.preventDefault(); Sfx.ensure(); if (screen === 'play') ping(); }
   else if (c === 'Escape' || c === 'KeyP') { if (screen === 'play') pauseGame(); else if (screen === 'pause') resumeGame(); }
   else if (c === 'KeyM') { toggleMute(); }
-  else if (c === 'Enter' && screen === 'play') { /* no-op */ }
+  else if (c === 'Enter' || c === 'NumpadEnter') {
+    // Confirm the main action on the title, pause and result screens.
+    if (screen === 'play' || screen === 'select') return;
+    const ae = document.activeElement;
+    if (ae && ae.closest && ae.closest('#screen')) return; // a focused button takes Enter itself
+    e.preventDefault();
+    Sfx.ensure(); Sfx.click();
+    if (screen === 'title') showSelect();
+    else if (screen === 'pause') resumeGame();
+    else if (screen === 'win') {
+      if (run && run.level < LEVEL_COUNT) startLevel(run.level + 1);
+      else if (endlessUnlocked()) startEndless();
+    } else if (screen === 'lose' && run) {
+      if (run.mode === 'endless') startEndless(true); else startLevel(run.level);
+    }
+  }
 });
 window.addEventListener('keyup', (e) => {
   const c = e.code;
@@ -1305,7 +1320,7 @@ function plainObj(o) {
   };
 }
 window.SonarSweep = {
-  version: '1.1.0',
+  version: '1.2.0',
   state() {
     const sc = run || attract;
     const isRun = !!run;

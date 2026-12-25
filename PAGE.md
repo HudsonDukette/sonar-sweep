@@ -12,7 +12,7 @@ Each dive gives up to three stars: one for reaching the hatch, plus one each for
 
 - Tap or hold the water to ping. Holding repeats the ping.
 - Drag left or right to steer.
-- Left and Right arrow keys or A and D also steer. Space pings. P or Escape pauses. M mutes.
+- Left and Right arrow keys or A and D also steer. Space pings. Enter presses the main button on the title, pause and result screens. P or Escape pauses. M mutes.
 - On touch screens, steer pads appear in the bottom corners, and you tap or hold the water to ping.
 
 ## Notes
