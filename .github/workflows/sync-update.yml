@@ -1,0 +1,86 @@
+name: sync-update
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-update.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apply text changes
+        run: |
+          python3 - <<'PY'
+          import io
+          def edit(path, pairs):
+              s = io.open(path, encoding='utf-8', newline='').read()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (path, old[:60])
+                  s = s.replace(old, new)
+              io.open(path, 'w', encoding='utf-8', newline='').write(s)
+          edit('README.md', [
+              ('plus an Endless Descent mode. Version 1.1.', 'plus an Endless Descent mode. Version 1.2.'),
+              ('- Space: ping.\n', '- Space: ping.\n- Enter: confirm the main button on the title, pause and result screens.\n'),
+          ])
+          edit('PAGE.md', [
+              ('Space pings. P or Escape pauses. M mutes.', 'Space pings. Enter presses the main button on the title, pause and result screens. P or Escape pauses. M mutes.'),
+          ])
+          edit('game.js', [
+              ("  else if (c === 'Enter' && screen === 'play') { /* no-op */ }\n",
+               "  else if (c === 'Enter' || c === 'NumpadEnter') {\n    // Confirm the main action on the title, pause and result screens.\n    if (screen === 'play' || screen === 'select') return;\n    const ae = document.activeElement;\n    if (ae && ae.closest && ae.closest('#screen')) return; // a focused button takes Enter itself\n    e.preventDefault();\n    Sfx.ensure(); Sfx.click();\n    if (screen === 'title') showSelect();\n    else if (screen === 'pause') resumeGame();\n    else if (screen === 'win') {\n      if (run && run.level < LEVEL_COUNT) startLevel(run.level + 1);\n      else if (endlessUnlocked()) startEndless();\n    } else if (screen === 'lose' && run) {\n      if (run.mode === 'endless') startEndless(true); else startLevel(run.level);\n    }\n  }\n"),
+              ("  version: '1.1.0',", "  version: '1.2.0',"),
+          ])
+          PY
+      - name: Install Playwright
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Regenerate cover with the game's own drawCover
+        run: |
+          node - <<'JS'
+          const { chromium } = require('playwright');
+          const path = require('path');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({ args: ['--no-sandbox'] });
+            const page = await browser.newPage({ viewport: { width: 630, height: 500 }, deviceScaleFactor: 1 });
+            await page.goto('file://' + path.resolve('index.html'), { waitUntil: 'load' });
+            await page.waitForFunction(() => !!window.SonarSweep);
+            const dataUrl = await page.evaluate(() => {
+              const c = document.createElement('canvas');
+              c.width = 630; c.height = 500;
+              window.SonarSweep.drawCover(c);
+              return c.toDataURL('image/png');
+            });
+            fs.writeFileSync('cover.png', Buffer.from(dataUrl.split(',')[1], 'base64'));
+            await browser.close();
+            console.log('cover.png written');
+          })();
+          JS
+      - name: Rebuild zip
+        run: |
+          rm -rf /tmp/z && mkdir -p /tmp/z
+          cp index.html game.js /tmp/z/
+          touch -d '2026-01-01 00:00:00 UTC' /tmp/z/index.html /tmp/z/game.js
+          rm -f sonar-sweep.zip
+          (cd /tmp/z && zip -X -q "$GITHUB_WORKSPACE/sonar-sweep.zip" index.html game.js)
+          unzip -l sonar-sweep.zip
+      - name: Commit and push
+        run: |
+          git config user.name "Hudson Dukette"
+          git config user.email "hudsoduk@gmail.com"
+          git add README.md PAGE.md game.js cover.png sonar-sweep.zip
+          git commit -m "Version 1.2: Enter confirms the main button on menus"
+          git push
